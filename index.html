@@ -1,214 +1,213 @@
-<div class="box" id="uploadBox">
-<input id="search" placeholder="🔍 ভিডিও খোঁজো" oninput="render()">
-<button class="gray" onclick="toggleSort()">🔥 বেশি লাইকের ভিডিও আগে</button>
-<button class="gray" onclick="toggleTheme()">🌙 রাত / ☀️ দিন মোড</button>
-<div class="row">
-<button class="gray" onclick="setLang('bn')">বাংলা</button>
-<button class="gray" onclick="setLang('hi')">हिन्दी</button>
-<button class="gray" onclick="setLang('en')">English</button>
-</div>
-<div class="row">
-<button class="dot" style="background:#1877f2" onclick="setColor('#1877f2')"></button>
-<button class="dot" style="background:#ff0033" onclick="setColor('#ff0033')"></button>
-<button class="dot" style="background:#00a651" onclick="setColor('#00a651')"></button>
-<button class="dot" style="background:#8e24aa" onclick="setColor('#8e24aa')"></button>
-<button class="dot" style="background:#ff8f00" onclick="setColor('#ff8f00')"></button>
-</div>
-<button class="gray" onclick="showQR()">🔳 QR কোড দেখাও</button>
-<div id="qr" style="text-align:center"></div>
-<button class="gray" onclick="installApp()">📱 ফোনে অ্যাপ বসাও</button>
-<input id="name" placeholder="তোমার নাম" oninput="saveName()">
-<input id="bio" placeholder="✍️ নিজের কথা লেখো (Bio)" oninput="saveBio()">
-<input id="place" placeholder="📍 তোমার জায়গার নাম" oninput="localStorage.setItem('myplace',this.value);renderHead()">
-<input id="birthday" placeholder="🎂 জন্মদিন" oninput="localStorage.setItem('mybirthday',this.value);renderHead()">
-<button class="blue" onclick="saveProfile(true)">💾 প্রোফাইল সেভ করো (সব ফোনে দেখাবে)</button>
-<input id="photo" type="file" accept="image/*">
-<button class="gray" onclick="uploadPhoto()">ছবি বসাও</button>
-<input id="coverFile" type="file" accept="image/*">
-<button class="gray" onclick="uploadCover()">কভার ছবি বসাও</button>
-<input id="statusFile" type="file" accept="image/*">
-<button class="gray" onclick="uploadStatus()">⭕ স্ট্যাটাস দাও (২৪ ঘণ্টা)</button>
-<input id="title" placeholder="ভিডিওর নাম">
-<textarea id="desc" placeholder="📝 ভিডিওর বিবরণ লেখো"></textarea>
-<select id="category">
-<option>অন্য</option><option>মজার</option><option>গান</option><option>খেলা</option><option>নাচ</option><option>রান্না</option>
-</select>
-<label><input id="private" type="checkbox" style="width:auto"> 🔒 প্রাইভেট ভিডিও</label>
-<input id="thumbFile" type="file" accept="image/*">
-<button class="gray" onclick="uploadThumb()">🖼️ থাম্বনেইল ছবি বসাও</button>
-<input id="music" placeholder="🎵 গানের লিংক (mp3)">
-<input id="file" type="file" accept="video/*">
-<button onclick="uploadVideo()">ভিডিও আপলোড করো</button>
-<p id="msg"></p>
-</div>
-<h3 id="heading" style="padding:0 16px">All</h3>
-<div id="list"></div>
-<div id="overlay" onclick="this.style.display='none'"><img id="overlayImg"><p>বন্ধ করতে চাপ দাও</p></div>
-<div class="bottom">
-<button onclick="showAll()">🏠<br>Home</button>
-<button onclick="showMode('shorts')">🎬<br>Reels</button>
-<button onclick="goUpload()">➕<br>Upload</button>
-<button onclick="showChats()">💬<br>Chat</button>
-<button onclick="showProfile()">👤<br>Profile</button>
-</div>
-<script>
-const db=supabase.createClient("https://tygxdcnldpxqpbfsfpxp.supabase.co","sb_publishable_zOV1Be4PoGQa7cNGtq0REw_LZE3oaQu");
-let allVideos=[],statuses=[],chats=[],people=[],profiles=[],posts=[],mode="all",profileUser="",sortLikes=false,viewed={},pendingThumb="",installPrompt=null;
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;});
-if(localStorage.getItem("theme")==="dark")document.body.classList.add("dark");
-document.documentElement.style.setProperty("--main",localStorage.getItem("color")||"#1877f2");
-["name","bio","place","birthday"].forEach(id=>{
-const k={name:"myname",bio:"mybio",place:"myplace",birthday:"mybirthday"}[id];
-document.getElementById(id).value=localStorage.getItem(k)||"";
-});
-function setColor(c){document.documentElement.style.setProperty("--main",c);localStorage.setItem("color",c);}
-function setLang(l){
-const t={bn:["All","🔍 ভিডিও খোঁজো"],hi:["All","🔍 वीडियो खोजो"],en:["All","🔍 Search videos"]}[l];
-document.getElementById("search").placeholder=t[1];
-localStorage.setItem("lang",l);
+function renderHead(){
+const myname=localStorage.getItem("myname")||"";
+const owner=profiles.length?profiles[profiles.length-1].username:"";
+const user=profileUser||myname||owner;
+document.getElementById("pname").textContent=user||"Yasin Yasin Ali";
+document.getElementById("avatar").src=findField(user,"avatar");
+document.getElementById("mindImg").src=findField(myname||user,"avatar");
+document.getElementById("cover").src=findField(user,"cover");
+document.getElementById("pbio").textContent=findField(user,"bio");
+const place=findField(user,"place"),bd=findField(user,"birthday");
+document.getElementById("pextra").textContent=[place?"📍 "+place:"",bd?"🎂 "+bd:""].filter(Boolean).join("  ");
+const mine=allVideos.filter(v=>(v.username||"").trim()===user);
+const likes=mine.reduce((s,v)=>s+(v.likes||0),0);
+const followers=getList("followers_"+user).length;
+document.getElementById("pcount").textContent=followers+" followers • "+mine.length+" ভিডিও • ❤️ "+likes;
+const other=user&&user!==myname;
+document.getElementById("followBtn").style.display=other?"block":"none";
+document.getElementById("followBtn").textContent=getList("following").includes(user)?"✅ Following":"Follow";
+document.getElementById("subBtn").style.display=other?"block":"none";
+document.getElementById("subBtn").textContent=getList("subscribed").includes(user)?"✅ Subscribed":"Subscribe 🔔";
+document.getElementById("chatText").style.display=other?"block":"none";
+document.getElementById("chatBtn").style.display=other?"block":"none";
+document.getElementById("blockBtn").style.display=other?"block":"none";
+document.getElementById("blockBtn").textContent=getList("blocked").includes(user)?"✅ আনব্লক করো":"🚫 ব্লক করো";
 }
-function showQR(){
-document.getElementById("qr").innerHTML='<img width="220" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(location.href)+'"><p>স্ক্যান করলেই সাইট খুলবে</p>';
+function currentUser(){return profileUser||localStorage.getItem("myname")||"";}
+function toggleFollow(){
+const user=currentUser(),myname=localStorage.getItem("myname")||"";
+let a=getList("following"),f=getList("followers_"+user);
+if(a.includes(user)){a=a.filter(x=>x!==user);f=f.filter(x=>x!==myname);}
+else{a.push(user);if(myname&&!f.includes(myname))f.push(myname);}
+setList("following",a);setList("followers_"+user,f);renderHead();
 }
-async function installApp(){
-if(installPrompt){installPrompt.prompt();return;}
-alert("Chrome-এর উপরে ⋮ মেনুতে চাপ দিয়ে 'Add to Home screen' বেছে নাও।");
+function toggleSub(){
+const user=currentUser();let a=getList("subscribed");
+a=a.includes(user)?a.filter(x=>x!==user):[...a,user];
+setList("subscribed",a);renderHead();
 }
-function saveName(){localStorage.setItem("myname",document.getElementById("name").value.trim());renderHead();}
-function saveBio(){localStorage.setItem("mybio",document.getElementById("bio").value.trim());renderHead();}
-function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");}
-function meta(v){return (v.comments||[]).find(c=>c.type==="meta")||{};}
-async function saveMeta(v,change){
-let comments=(v.comments||[]).filter(c=>c.type!=="meta");
-let m={...meta(v)};change(m);m.type="meta";comments.push(m);
-await db.from("videos").update({comments:comments}).eq("id",v.id);
+function toggleBlock(){
+const user=currentUser();let a=getList("blocked");
+a=a.includes(user)?a.filter(x=>x!==user):[...a,user];
+setList("blocked",a);render();
 }
-function toggleTheme(){document.body.classList.toggle("dark");localStorage.setItem("theme",document.body.classList.contains("dark")?"dark":"light");}
-function toggleSort(){sortLikes=!sortLikes;render();}
-function getList(key){try{return JSON.parse(localStorage.getItem(key)||"[]");}catch(e){return[];}}
-function setList(key,a){localStorage.setItem(key,JSON.stringify(a));}
-async function uploadFile(f){
-const path=Date.now()+"_"+Math.random().toString(36).slice(2)+"_"+f.name.replace(/[^a-zA-Z0-9.]/g,"_");
-const up=await db.storage.from("videos").upload(path,f,{upsert:true});
-if(up.error)throw up.error;
-return db.storage.from("videos").getPublicUrl(path).data.publicUrl;
-}
-async function uploadImage(inputId,key){
-const f=document.getElementById(inputId).files[0],msg=document.getElementById("msg");
-if(!f){msg.textContent="আগে একটা ছবি বেছে নাও";return;}
-msg.textContent="ছবি বসছে, অপেক্ষা করো...";
-try{const url=await uploadFile(f);localStorage.setItem(key,url);renderHead();await saveProfile(false);msg.textContent="হয়ে গেছে! সব ফোনে দেখাবে।";}
-catch(e){msg.textContent=e.message;}
-}
-function uploadPhoto(){uploadImage("photo","myphoto");}
-function uploadCover(){uploadImage("coverFile","mycover");}
-async function uploadThumb(){
-const f=document.getElementById("thumbFile").files[0],msg=document.getElementById("msg");
-if(!f){msg.textContent="আগে থাম্বনেইলের ছবি বেছে নাও";return;}
-msg.textContent="থাম্বনেইল বসছে...";
-try{pendingThumb=await uploadFile(f);msg.textContent="থাম্বনেইল তৈরি! এবার ভিডিও আপলোড করো।";}
-catch(e){msg.textContent=e.message;}
-}
-async function uploadStatus(){
-const f=document.getElementById("statusFile").files[0],msg=document.getElementById("msg");
-const name=document.getElementById("name").value.trim();
-if(!name){msg.textContent="আগে লগইন করো বা নাম লেখো";return;}
-if(!f){msg.textContent="আগে স্ট্যাটাসের ছবি বেছে নাও";return;}
-msg.textContent="স্ট্যাটাস যাচ্ছে...";
-try{
-const url=await uploadFile(f);
-const ins=await db.from("videos").insert({title:"__STATUS__",username:name,video_url:url});
-if(ins.error)throw ins.error;
-msg.textContent="স্ট্যাটাস হয়ে গেছে!";loadVideos();
-}catch(e){msg.textContent=e.message;}
-}
-function profileData(){
-return [{cover:localStorage.getItem("mycover")||"",bio:localStorage.getItem("mybio")||"",place:localStorage.getItem("myplace")||"",birthday:localStorage.getItem("mybirthday")||"",pin:localStorage.getItem("mypin")||""}];
-}
-async function saveProfile(showMsg){
-const name=(localStorage.getItem("myname")||"").trim();
-if(!name){if(showMsg)alert("আগে লগইন করো");return;}
-const row={title:"__PROFILE__",username:name,video_url:localStorage.getItem("myphoto")||"",comments:profileData()};
-const old=profiles.find(p=>p.username===name);
-let r;
-if(old)r=await db.from("videos").update(row).eq("id",old.id);
-else r=await db.from("videos").insert(row);
-if(r.error){if(showMsg)alert(r.error.message);return;}
-if(showMsg)alert("প্রোফাইল সেভ হয়ে গেছে! এখন সব ফোনে তোমার ছবি-নাম দেখাবে ✅");
-loadVideos();
-}
-async function login(){
-const name=document.getElementById("loginName").value.trim();
-const pin=document.getElementById("loginPin").value.trim();
-const msg=document.getElementById("loginMsg");
-if(!name||!pin){msg.textContent="নাম আর পাসওয়ার্ড দুটোই লেখো";return;}
-const old=profiles.find(p=>p.username===name);
-if(old){
-const savedPin=(old.comments&&old.comments[0]&&old.comments[0].pin)||"";
-if(savedPin&&savedPin!==pin){msg.textContent="পাসওয়ার্ড ভুল হয়েছে ❌";return;}
-const d=(old.comments&&old.comments[0])||{};
-localStorage.setItem("myphoto",old.video_url||"");
-localStorage.setItem("mycover",d.cover||"");
-localStorage.setItem("mybio",d.bio||"");
-localStorage.setItem("myplace",d.place||"");
-localStorage.setItem("mybirthday",d.birthday||"");
-msg.textContent="লগইন হয়ে গেছে ✅ স্বাগতম "+name;
-}else{
-msg.textContent="নতুন অ্যাকাউন্ট তৈরি হয়ে গেছে ✅ স্বাগতম "+name;
-}
-localStorage.setItem("myname",name);
-localStorage.setItem("mypin",pin);
-document.getElementById("name").value=name;
-document.getElementById("bio").value=localStorage.getItem("mybio")||"";
-document.getElementById("place").value=localStorage.getItem("myplace")||"";
-document.getElementById("birthday").value=localStorage.getItem("mybirthday")||"";
-await saveProfile(false);
-render();
-}
-function logout(){
-["myname","mypin"].forEach(k=>localStorage.removeItem(k));
-document.getElementById("name").value="";
-document.getElementById("loginMsg").textContent="লগআউট হয়ে গেছে";
-render();
-}
-async function postMind(){
-const text=document.getElementById("mindText").value.trim();
+async function sendChat(){
+const to=currentUser(),text=document.getElementById("chatText").value.trim();
 const name=(localStorage.getItem("myname")||"").trim();
 if(!name){alert("আগে লগইন করো");return;}
-if(!text){alert("আগে কিছু লেখো");return;}
-const ins=await db.from("videos").insert({title:"__POST__",username:name,video_url:text});
+if(!text){alert("মেসেজ লেখো");return;}
+const ins=await db.from("videos").insert({title:"__CHAT__",username:name,video_url:JSON.stringify({to:to,text:text})});
 if(ins.error){alert(ins.error.message);return;}
-document.getElementById("mindText").value="";
-loadVideos();
+document.getElementById("chatText").value="";alert("মেসেজ গেছে ✅");loadVideos();
 }
-async function loadVideos(){
-const r=await db.from("videos").select("*").order("created_at",{ascending:false});
-if(r.error){document.getElementById("list").innerHTML="<p style='padding:16px'>"+r.error.message+"</p>";return;}
-const day=Date.now()-24*60*60*1000;
-statuses=r.data.filter(v=>v.title==="__STATUS__"&&new Date(v.created_at).getTime()>day);
-chats=r.data.filter(v=>v.title==="__CHAT__");
-profiles=r.data.filter(v=>v.title==="__PROFILE__");
-posts=r.data.filter(v=>v.title==="__POST__");
-allVideos=r.data.filter(v=>!["__STATUS__","__CHAT__","__PROFILE__","__POST__"].includes(v.title));
-people=[...new Set(r.data.map(v=>(v.username||"").trim()).filter(Boolean))];
-renderStatus();render();
-}
-function renderStatus(){
+function showAll(){mode="all";profileUser="";render();}
+function showProfile(){mode="profile";profileUser=localStorage.getItem("myname")||"";render();window.scrollTo(0,0);}
+function openUser(u){mode="profile";profileUser=u;render();window.scrollTo(0,0);}
+function showMode(m){mode=m;profileUser="";render();}
+function goUpload(){document.getElementById("uploadBox").scrollIntoView({behavior:"smooth"});}
+function shareVideo(){if(navigator.share)navigator.share({title:"YASIN VIDEO",url:location.href});else alert(location.href);}
+function showNotif(){
 const myname=localStorage.getItem("myname")||"";
-let html='<div class="status" onclick="goUpload()"><img src="'+(findField(myname,"avatar")||"")+'">➕ Create story</div>';
-html+=statuses.map(s=>'<div class="status" onclick="openStatus(\''+s.video_url+'\')"><img src="'+s.video_url+'">'+esc(s.username)+'</div>').join("");
-document.getElementById("statusRow").innerHTML=html;
+const mine=allVideos.filter(v=>(v.username||"").trim()===myname);
+const total=mine.reduce((s,v)=>s+(v.comments||[]).filter(c=>c.type!=="meta").length,0);
+const msgs=chats.filter(c=>{try{return JSON.parse(c.video_url).to===myname;}catch(e){return false;}}).length;
+document.getElementById("notif").innerHTML='<div class="white">🔔 তোমার ভিডিওতে মোট '+total+'টা মন্তব্য, তোমাকে '+msgs+'টা মেসেজ এসেছে।</div>';
 }
-function openStatus(url){document.getElementById("overlayImg").src=url;document.getElementById("overlay").style.display="block";}
-function findField(user,field){
-const p=profiles.find(x=>x.username===user);
-if(p){
-const d=(p.comments&&p.comments[0])||{};
-if(field==="avatar")return p.video_url||"";
-return d[field]||"";
+function showPeople(){
+mode="people";renderHead();
+document.getElementById("heading").textContent="👥 সব মানুষ";
+document.getElementById("list").className="";
+document.getElementById("list").innerHTML=people.map(u=>'<div class="card"><div class="info"><span class="uname" onclick="openUser(\''+esc(u).replace(/'/g,"\\'")+'\')">'+esc(u)+'</span><br>'+allVideos.filter(v=>(v.username||"").trim()===u).length+'টা ভিডিও</div></div>').join("")||"<p style='padding:16px'>এখনো কেউ নেই</p>";
 }
-const keys={avatar:"myphoto",cover:"mycover",bio:"mybio",place:"myplace",birthday:"mybirthday"};
-if(user===(localStorage.getItem("myname")||""))return localStorage.getItem(keys[field])||"";
-for(const v of allVideos)for(const c of (v.comments||[]))if(c.name===user&&c[field])return c[field];
-return "";
+function showChats(){
+mode="chats";renderHead();
+const myname=localStorage.getItem("myname")||"";
+document.getElementById("heading").textContent="💬 আমার চ্যাট";
+document.getElementById("list").className="";
+const mine=chats.filter(c=>{
+try{const d=JSON.parse(c.video_url);return c.username===myname||d.to===myname;}catch(e){return false;}
+});
+document.getElementById("list").innerHTML=mine.map(c=>{
+const d=JSON.parse(c.video_url);
+return '<div class="card"><div class="info"><b>'+esc(c.username)+'</b> → <b>'+esc(d.to)+'</b><br>'+esc(d.text)+'</div></div>';
+}).join("")||"<p style='padding:16px'>এখনো কোনো মেসেজ নেই। কারো নামে চাপ দিয়ে প্রোফাইলে গিয়ে মেসেজ পাঠাও।</p>";
 }
+function render(){
+if(mode==="people"||mode==="chats")return;
+renderHead();renderStatus();
+const q=document.getElementById("search").value.toLowerCase();
+const myname=localStorage.getItem("myname")||"";
+const blocked=getList("blocked");
+let list=allVideos.filter(v=>!blocked.includes((v.username||"").trim()));
+list=list.filter(v=>!(meta(v).priv&&(v.username||"").trim()!==myname));
+if(mode==="profile")list=list.filter(v=>(v.username||"").trim()===(profileUser||myname));
+if(mode==="saved")list=list.filter(v=>getList("saved").includes(v.id));
+if(mode==="history")list=getList("history").map(id=>allVideos.find(v=>v.id===id)).filter(Boolean);
+if(mode==="later")list=list.filter(v=>getList("later").includes(v.id));
+if(mode==="top")list=[...list].sort((a,b)=>(b.likes||0)-(a.likes||0));
+else if(sortLikes)list=[...list].sort((a,b)=>(b.likes||0)-(a.likes||0));
+if(q)list=list.filter(v=>(v.title+" "+v.username+" "+(meta(v).category||"")).toLowerCase().includes(q));
+const heads={all:"All",profile:"Reels",shorts:"Reels",photos:"Photos",saved:"⭐ সেভ করা",history:"🕐 ইতিহাস",later:"⏰ পরে দেখো",top:"🏆 সেরা ভিডিও"};
+document.getElementById("heading").textContent=heads[mode]||"All";
+const box=document.getElementById("list");
+box.className=(mode==="shorts"?"shorts":"")+(mode==="profile"?" grid":"");
+if(mode==="photos"){
+box.className="grid";
+box.innerHTML=statuses.map(s=>'<div class="card"><img src="'+s.video_url+'" style="width:100%;height:190px;object-fit:cover" onclick="openStatus(\''+s.video_url+'\')"><div class="info">'+esc(s.username)+'</div></div>').join("")||"<p style='padding:16px'>এখনো ছবি নেই, স্ট্যাটাস দিলে এখানে আসবে</p>";
+return;
+}
+let postHtml="";
+if(mode==="all"&&!q)postHtml=posts.map(p=>'<div class="card"><div class="info"><span class="uname" onclick="openUser(\''+esc(p.username).replace(/'/g,"\\'")+'\')">'+esc(p.username)+'</span><p style="font-size:19px">'+esc(p.video_url)+'</p></div></div>').join("");
+if(!list.length){box.innerHTML=postHtml+"<p style='padding:16px'>এখানে এখনো ভিডিও নেই</p>";return;}
+box.innerHTML=postHtml+list.map(v=>{
+const m=meta(v);
+const comments=(v.comments||[]).filter(c=>c.type!=="meta");
+const uname=(v.username||"").trim();
+return '<div class="card">'
++'<video controls playsinline '+(m.thumb?'poster="'+m.thumb+'" ':"")+'src="'+v.video_url+'" onplay="addView('+v.id+')"></video>'
++(m.music?'<audio controls src="'+m.music+'" style="width:100%"></audio>':"")
++'<div class="info">'
++'<div class="hideGrid"><img src="'+findField(uname,"avatar")+'" style="width:40px;height:40px;border-radius:50%;object-fit:cover;vertical-align:middle;background:#ccc"> <span class="uname" onclick="openUser(\''+esc(uname).replace(/'/g,"\\'")+'\')">'+esc(v.username)+'</span> <span class="badge">'+esc(m.category||"অন্য")+'</span>'+(m.priv?' <span class="badge">🔒 প্রাইভেট</span>':"")+'</div>'
++'<b>'+esc(v.title)+'</b>'
++(m.desc?'<p class="hideGrid">'+esc(m.desc)+'</p>':"")
++'<p>👁️ '+(m.views||0)+' &nbsp; ❤️ '+(v.likes||0)+' &nbsp; 💬 '+comments.length+'</p>'
++'<div class="row hideGrid">'
++'<button onclick="likeVideo('+v.id+','+(v.likes||0)+')">❤️ লাইক</button>'
++'<button class="gray" onclick="toggleSave('+v.id+')">'+(getList("saved").includes(v.id)?"✅ সেভ করা":"⭐ সেভ")+'</button>'
++'<button class="gray" onclick="toggleLater('+v.id+')">'+(getList("later").includes(v.id)?"✅ পরে দেখবে":"⏰ পরে দেখো")+'</button>'
++'<button class="gray" onclick="shareVideo()">↗️ শেয়ার</button>'
++'<button class="gray" onclick="downloadVideo(\''+v.video_url+'\')">⬇️ ডাউনলোড</button>'
++(uname===myname?'<button class="gray" onclick="editVideo('+v.id+')">✏️ নাম বদলাও</button><button class="gray" onclick="deleteVideo('+v.id+')">🗑️ মুছে ফেলো</button>':"")
++'</div>'
++'<div class="hideGrid">'
++comments.map((c,i)=>'<div class="comment"><img src="'+(c.avatar||"")+'"><span><b>'+esc(c.name)+'</b>: '+esc(c.text)+' ❤️ '+(c.likes||0)+'</span><button class="gray" onclick="likeComment('+v.id+','+i+')">❤️</button>'+(c.name===myname?'<button class="gray" onclick="deleteComment('+v.id+','+i+')">🗑️</button>':"")+'</div>').join("")
++'<input id="c-'+v.id+'" placeholder="মন্তব্য লেখো">'
++'<button class="blue" onclick="addComment('+v.id+')">মন্তব্য পাঠাও</button>'
++'</div></div></div>';
+}).join("");
+}
+async function addView(id){
+if(viewed[id])return;viewed[id]=true;
+let h=getList("history").filter(x=>x!==id);h.unshift(id);setList("history",h.slice(0,50));
+const v=allVideos.find(x=>x.id===id);if(!v)return;
+await saveMeta(v,m=>{m.views=(m.views||0)+1;});
+}
+function toggleSave(id){let a=getList("saved");a=a.includes(id)?a.filter(x=>x!==id):[...a,id];setList("saved",a);render();}
+function toggleLater(id){let a=getList("later");a=a.includes(id)?a.filter(x=>x!==id):[...a,id];setList("later",a);render();}
+function downloadVideo(url){const a=document.createElement("a");a.href=url;a.download="video.mp4";a.target="_blank";a.click();}
+async function editVideo(id){
+const v=allVideos.find(x=>x.id===id);
+const t=prompt("নতুন নাম লেখো",v.title);if(!t)return;
+const r=await db.from("videos").update({title:t}).eq("id",id);
+if(r.error)alert(r.error.message);else loadVideos();
+}
+async function deleteVideo(id){
+if(!confirm("ভিডিওটা মুছে ফেলবে?"))return;
+const r=await db.from("videos").delete().eq("id",id);
+if(r.error)alert(r.error.message);else loadVideos();
+}
+async function likeVideo(id,likes){
+const r=await db.from("videos").update({likes:likes+1}).eq("id",id);
+if(r.error)alert(r.error.message);else loadVideos();
+}
+async function addComment(id){
+const input=document.getElementById("c-"+id),text=input.value.trim();
+const name=(localStorage.getItem("myname")||"").trim();
+if(!name){alert("আগে লগইন করো");return;}
+if(!text)return;
+const v=allVideos.find(x=>x.id===id);
+const comments=[...(v.comments||[]),{name:name,text:text,likes:0,avatar:localStorage.getItem("myphoto")||"",cover:localStorage.getItem("mycover")||"",bio:localStorage.getItem("mybio")||"",place:localStorage.getItem("myplace")||"",birthday:localStorage.getItem("mybirthday")||""}];
+const r=await db.from("videos").update({comments:comments}).eq("id",id);
+if(r.error)alert(r.error.message);else loadVideos();
+}
+async function likeComment(id,i){
+const v=allVideos.find(x=>x.id===id);
+let comments=[...(v.comments||[])];
+let real=comments.filter(c=>c.type!=="meta");
+real[i].likes=(real[i].likes||0)+1;
+comments=[...real,...comments.filter(c=>c.type==="meta")];
+const r=await db.from("videos").update({comments:comments}).eq("id",id);
+if(r.error)alert(r.error.message);else loadVideos();
+}
+async function deleteComment(id,i){
+const v=allVideos.find(x=>x.id===id);
+let comments=[...(v.comments||[])];
+let real=comments.filter(c=>c.type!=="meta");
+real.splice(i,1);
+comments=[...real,...comments.filter(c=>c.type==="meta")];
+const r=await db.from("videos").update({comments:comments}).eq("id",id);
+if(r.error)alert(r.error.message);else loadVideos();
+}
+async function uploadVideo(){
+const msg=document.getElementById("msg");
+const name=document.getElementById("name").value.trim();
+const title=document.getElementById("title").value.trim();
+const f=document.getElementById("file").files[0];
+if(!name){msg.textContent="আগে লগইন করো বা নাম লেখো";return;}
+if(!title){msg.textContent="ভিডিওর নাম লেখো";return;}
+if(!f){msg.textContent="আগে একটা ভিডিও বেছে নাও";return;}
+msg.textContent="আপলোড হচ্ছে, অপেক্ষা করো...";
+try{
+const url=await uploadFile(f);
+const m={type:"meta",desc:document.getElementById("desc").value.trim(),category:document.getElementById("category").value,priv:document.getElementById("private").checked,thumb:pendingThumb,music:document.getElementById("music").value.trim(),views:0};
+const ins=await db.from("videos").insert({title:title,username:name,video_url:url,comments:[m]});
+if(ins.error)throw ins.error;
+pendingThumb="";msg.textContent="ভিডিও আপলোড হয়ে গেছে! 🎉";
+document.getElementById("title").value="";document.getElementById("desc").value="";
+loadVideos();
+}catch(e){msg.textContent=e.message;}
+}
+loadVideos();
+</script>
+</body>
+</html>
