@@ -16,19 +16,30 @@ header{padding:10px 16px;font-size:25px;font-weight:bold;color:#1877f2;backgroun
 input,button,textarea,select{width:100%;padding:12px;margin:5px 0;border-radius:10px;border:1px solid #ddd;font-size:16px;box-sizing:border-box}
 button{background:#1877f2;color:#fff;font-weight:bold;border:0}
 .gray{background:#e4e6eb;color:#111}
-.card{background:#fff;margin:8px 0;overflow:hidden}
+.card{background:#fff;margin:8px 0;overflow:hidden;position:relative}
 video{width:100%;max-height:68vh;background:#000}
 .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;padding:3px}
 .grid .card{margin:0}.grid video{height:185px;object-fit:cover}
-.grid .info{padding:5px;font-size:12px}.grid .hide{display:none}
-.shorts video{height:80vh;max-height:80vh;object-fit:cover}
+.grid .info{padding:5px;font-size:12px}.grid .hide,.grid .side{display:none}
+.side{display:none}
+body.reels{padding-bottom:0;background:#000}
+body.reels header,body.reels #statusRow,body.reels .cover,body.reels .profile,body.reels .white,body.reels .tabs,body.reels .box,body.reels #heading{display:none}
+.shorts{height:100dvh;overflow-y:scroll;scroll-snap-type:y mandatory}
+.shorts .card{height:100dvh;margin:0;scroll-snap-align:start;background:#000}
+.shorts video{width:100%;height:100%;max-height:none;object-fit:cover}
+.shorts .info{position:absolute;left:0;right:75px;bottom:70px;color:#fff;text-shadow:0 1px 4px #000;z-index:2}
+.shorts .uname{color:#fff}
+.shorts .hide{display:none}
+.shorts .side{display:flex;flex-direction:column;gap:18px;position:absolute;right:12px;bottom:90px;z-index:2;text-align:center;color:#fff}
+.shorts .side button{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.35);font-size:24px;padding:0;margin:0}
+.shorts .side span{font-size:13px;text-shadow:0 1px 4px #000}
 .info{padding:11px}.uname{color:#1877f2;font-weight:bold;cursor:pointer}
 .row{display:flex;gap:7px}.row button{flex:1}
 .comment{background:#f0f2f5;padding:8px;border-radius:12px;margin:6px 0}
 #statusRow{display:flex;gap:10px;padding:12px 16px;overflow-x:auto;background:#fff}
 .status{text-align:center;font-size:13px;min-width:85px;cursor:pointer}
 .status img{width:85px;height:125px;border-radius:14px;object-fit:cover;background:#ccc;display:block}
-.bottom{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;border-top:1px solid #ddd}
+.bottom{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;border-top:1px solid #ddd;z-index:6}
 .bottom button{flex:1;background:none;color:#111;margin:0;border-radius:0;font-size:13px}
 .mind{display:flex;gap:9px;align-items:center}
 .mind img{width:43px;height:43px;border-radius:50%;object-fit:cover;background:#ccc}
@@ -200,6 +211,7 @@ statusRow.innerHTML='<div class="status" onclick="goUp()"><img src="'+field(my()
 }
 function openS(u){ovImg.src=u;overlay.style.display="block";}
 function render(){
+document.body.classList.toggle("reels",mode==="shorts");
 if(mode==="people"||mode==="chats")return;
 renderHead();renderStatus();
 let q=search.value.toLowerCase(),list=[...V];
@@ -216,9 +228,14 @@ let posts=mode==="all"?PO.map(p=>'<div class="card"><div class="info"><span clas
 if(!list.length){box.innerHTML=posts+"<p style='padding:16px'>ভিডিও নেই</p>";return;}
 box.innerHTML=posts+list.map(v=>{
 let m=meta(v),cs=(v.comments||[]).filter(c=>c.type!=="meta"),u=(v.username||"").trim();
-return '<div class="card"><video controls playsinline src="'+v.video_url+'" onplay="addView('+v.id+')"></video>'
-+'<div class="info"><div class="hide"><span class="uname" onclick="openUser(\''+esc(u)+'\')">'+esc(u)+'</span></div>'
-+'<b>'+esc(v.title)+'</b><p>👁️ '+(m.views||0)+' ❤️ '+(v.likes||0)+' 💬 '+cs.length+'</p>'
+let saved=JSON.parse(localStorage.getItem("saved")||"[]").includes(v.id);
+return '<div class="card"><video controls playsinline loop src="'+v.video_url+'" onplay="addView('+v.id+')"></video>'
++'<div class="side"><div><button onclick="likeV('+v.id+','+(v.likes||0)+')">👍</button><br><span>'+(v.likes||0)+'</span></div>'
++'<div><button onclick="showAll()">💬</button><br><span>'+cs.length+'</span></div>'
++'<div><button onclick="shareV()">↗️</button><br><span>শেয়ার</span></div>'
++'<div><button onclick="toggleSave('+v.id+')">'+(saved?"🔖":"🤍")+'</button><br><span>সেভ</span></div></div>'
++'<div class="info"><div><img src="'+field(u,"avatar")+'" style="width:38px;height:38px;border-radius:50%;object-fit:cover;vertical-align:middle;background:#ccc"> <span class="uname" onclick="openUser(\''+esc(u)+'\')">'+esc(u)+'</span> <button style="width:auto;padding:6px 14px;border-radius:20px" onclick="openUser(\''+esc(u)+'\')">Follow</button></div>'
++'<b>'+esc(v.title)+'</b><p class="hide">👁️ '+(m.views||0)+' ❤️ '+(v.likes||0)+' 💬 '+cs.length+'</p>'
 +'<div class="hide"><div class="row"><button onclick="likeV('+v.id+','+(v.likes||0)+')">❤️ লাইক</button>'
 +'<button class="gray" onclick="shareV()">↗️ শেয়ার</button>'
 +(u===my()?'<button class="gray" onclick="delV('+v.id+')">🗑️ মুছো</button>':"")+'</div>'
@@ -227,11 +244,14 @@ return '<div class="card"><video controls playsinline src="'+v.video_url+'" onpl
 +'</div></div></div>';
 }).join("");
 }
+function toggleSave(id){let a=JSON.parse(localStorage.getItem("saved")||"[]");
+a=a.includes(id)?a.filter(x=>x!==id):[...a,id];
+localStorage.setItem("saved",JSON.stringify(a));render();}
 function showAll(){mode="all";user="";render();scrollTo(0,0);}
-function setMode(m){mode=m;user="";render();}
+function setMode(m){mode=m;user="";render();scrollTo(0,0);}
 function showProfile(){if(!my()){alert("আগে লগইন করো");return;}mode="profile";user=my();render();scrollTo(0,0);}
 function openUser(u){mode="profile";user=u;render();scrollTo(0,0);}
-function goUp(){uploadBox.scrollIntoView({behavior:"smooth"});}
+function goUp(){mode="all";render();uploadBox.scrollIntoView({behavior:"smooth"});}
 function shareV(){if(navigator.share)navigator.share({title:"YASIN VIDEO",url:location.href});else alert(location.href);}
 function toggleFollow(){let k="follow_"+owner();localStorage.getItem(k)?localStorage.removeItem(k):localStorage.setItem(k,"1");renderHead();}
 async function sendChat(){
@@ -239,9 +259,9 @@ let t=chatText.value.trim();if(!my()||!t){alert("লগইন করে মে�
 let r=await db.from("videos").insert({title:"__CHAT__",username:my(),video_url:owner()+"|"+t});
 if(r.error)alert(r.error.message);else{chatText.value="";alert("মেসেজ গেছে ✅");load();}
 }
-function showPeople(){mode="people";renderHead();heading.textContent="👥 সব মানুষ";
+function showPeople(){mode="people";document.body.classList.remove("reels");renderHead();heading.textContent="👥 সব মানুষ";
 list.className="";list.innerHTML=P.map(u=>'<div class="card"><div class="info"><span class="uname" onclick="openUser(\''+esc(u)+'\')">'+esc(u)+'</span><br>'+V.filter(v=>(v.username||"").trim()===u).length+'টা ভিডিও</div></div>').join("");}
-function showChats(){mode="chats";renderHead();heading.textContent="💬 আমার চ্যাট";
+function showChats(){mode="chats";document.body.classList.remove("reels");renderHead();heading.textContent="💬 আমার চ্যাট";
 let mine=C.filter(c=>c.username===my()||c.video_url.split("|")[0]===my());
 list.className="";list.innerHTML=mine.map(c=>{let p=c.video_url.split("|");
 return '<div class="card"><div class="info"><b>'+esc(c.username)+'</b> → <b>'+esc(p[0])+'</b><br>'+esc(p.slice(1).join("|"))+'</div></div>';}).join("")||"<p style='padding:16px'>মেসেজ নেই</p>";}
