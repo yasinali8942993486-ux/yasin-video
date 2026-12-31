@@ -27,10 +27,10 @@ body.reels header,body.reels #statusRow,body.reels .cover,body.reels .profile,bo
 .shorts{height:100dvh;overflow-y:scroll;scroll-snap-type:y mandatory}
 .shorts .card{height:100dvh;margin:0;scroll-snap-align:start;background:#000}
 .shorts video{width:100%;height:100%;max-height:none;object-fit:cover}
-.shorts .info{position:absolute;left:0;right:75px;bottom:70px;color:#fff;text-shadow:0 1px 4px #000;z-index:2}
+.shorts .info{position:absolute;left:0;right:85px;bottom:70px;color:#fff;text-shadow:0 1px 4px #000;z-index:2}
 .shorts .uname{color:#fff}
 .shorts .hide{display:none}
-.shorts .side{display:flex;flex-direction:column;gap:18px;position:absolute;right:12px;bottom:90px;z-index:2;text-align:center;color:#fff}
+.shorts .side{display:flex;flex-direction:column;gap:16px;position:absolute;right:20px;bottom:90px;z-index:2;text-align:center;color:#fff}
 .shorts .side button{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.35);font-size:24px;padding:0;margin:0}
 .shorts .side span{font-size:13px;text-shadow:0 1px 4px #000}
 .info{padding:11px}.uname{color:#1877f2;font-weight:bold;cursor:pointer}
@@ -57,7 +57,7 @@ body.reels header,body.reels #statusRow,body.reels .cover,body.reels .profile,bo
 <button onclick="showProfile()">📊 Dashboard</button>
 <button class="gray" onclick="goUp()">➕ Add to story</button>
 <button class="gray" onclick="shareV()">•••</button></div>
-<button id="followBtn" style="display:none" onclick="toggleFollow()">Follow</button>
+<button id="followBtn" style="display:none" onclick="followUser(owner())">Follow</button>
 <input id="chatText" placeholder="💬 মেসেজ লেখো" style="display:none">
 <button id="chatBtn" style="display:none" onclick="sendChat()">মেসেজ পাঠাও</button>
 </div>
@@ -108,8 +108,24 @@ document.getElementById("bio").value=localStorage.getItem("mybio")||"";
 const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const meta=v=>(v.comments||[]).find(c=>c.type==="meta")||{};
 const my=()=> (localStorage.getItem("myname")||"").trim();
+function prof(u){return PR.find(x=>x.username===u);}
+function followers(u){let p=prof(u);let d=p?(p.comments||[])[0]||{}:{};return d.followers||[];}
+function isFollowing(u){return followers(u).includes(my());}
+async function followUser(u){
+if(!my()){alert("আগে লগইন করো, তারপর Follow হবে");return;}
+if(u===my()){alert("নিজেকে Follow করা যায় না ভাই 😄 অন্যের ভিডিওতে Follow হবে");return;}
+let p=prof(u);
+if(!p){alert("ওর প্রোফাইল এখনো তৈরি হয়নি");return;}
+let d={...((p.comments||[])[0]||{})};
+let f=d.followers||[];
+f=f.includes(my())?f.filter(x=>x!==my()):[...f,my()];
+d.followers=f;
+let r=await db.from("videos").update({comments:[d]}).eq("id",p.id);
+if(r.error){alert(r.error.message);return;}
+load();
+}
 function field(u,f){
-let p=PR.find(x=>x.username===u);
+let p=prof(u);
 if(p){let d=(p.comments||[])[0]||{};return f==="avatar"?(p.video_url||""):(d[f]||"");}
 if(u===my())return localStorage.getItem({avatar:"myphoto",cover:"mycover",bio:"mybio"}[f])||"";
 return "";
@@ -129,9 +145,10 @@ catch(e){m.textContent=e.message;}
 }
 async function saveProfile(show){
 if(!my()){if(show)alert("আগে লগইন করো");return;}
+let old=prof(my());
+let oldD=old?(old.comments||[])[0]||{}:{};
 let row={title:"__PROFILE__",username:my(),video_url:localStorage.getItem("myphoto")||"",
-comments:[{cover:localStorage.getItem("mycover")||"",bio:localStorage.getItem("mybio")||"",pin:localStorage.getItem("mypin")||""}]};
-let old=PR.find(p=>p.username===my());
+comments:[{...oldD,cover:localStorage.getItem("mycover")||"",bio:localStorage.getItem("mybio")||"",pin:localStorage.getItem("mypin")||""}]};
 let r=old?await db.from("videos").update(row).eq("id",old.id):await db.from("videos").insert(row);
 if(r.error){if(show)alert(r.error.message);return;}
 if(show)alert("সেভ হয়ে গেছে ✅");load();
@@ -139,7 +156,7 @@ if(show)alert("সেভ হয়ে গেছে ✅");load();
 async function login(){
 let n=document.getElementById("loginName").value.trim(),pin=document.getElementById("loginPin").value.trim(),m=document.getElementById("loginMsg");
 if(!n||!pin){m.textContent="নাম আর পাসওয়ার্ড লেখো";return;}
-let old=PR.find(p=>p.username===n);
+let old=prof(n);
 if(old){let d=(old.comments||[])[0]||{};
 if(d.pin&&d.pin!==pin){m.textContent="পাসওয়ার্ড ভুল ❌";return;}
 localStorage.setItem("myphoto",old.video_url||"");
@@ -198,11 +215,10 @@ pname.textContent=u;avatar.src=field(u,"avatar");cover.src=field(u,"cover");
 mindImg.src=field(my()||u,"avatar");pbio.textContent=field(u,"bio");
 let mine=V.filter(v=>(v.username||"").trim()===u);
 let likes=mine.reduce((s,v)=>s+(v.likes||0),0);
-let fol=localStorage.getItem("follow_"+u)?1:0;
-pcount.textContent=fol+" followers • "+mine.length+" videos • ❤️ "+likes;
+pcount.textContent=followers(u).length+" followers • "+mine.length+" videos • ❤️ "+likes;
 let other=u&&u!==my();
 followBtn.style.display=other?"block":"none";
-followBtn.textContent=localStorage.getItem("follow_"+u)?"Following ✓":"Follow";
+followBtn.textContent=isFollowing(u)?"Following ✓":"Follow";
 chatText.style.display=chatBtn.style.display=other?"block":"none";
 }
 function renderStatus(){
@@ -234,8 +250,9 @@ return '<div class="card"><video controls playsinline loop src="'+v.video_url+'"
 +'<div><button onclick="showAll()">💬</button><br><span>'+cs.length+'</span></div>'
 +'<div><button onclick="shareV()">↗️</button><br><span>শেয়ার</span></div>'
 +'<div><button onclick="toggleSave('+v.id+')">'+(saved?"🔖":"🤍")+'</button><br><span>সেভ</span></div></div>'
-+'<div class="info"><div><img src="'+field(u,"avatar")+'" style="width:38px;height:38px;border-radius:50%;object-fit:cover;vertical-align:middle;background:#ccc"> <span class="uname" onclick="openUser(\''+esc(u)+'\')">'+esc(u)+'</span> <button style="width:auto;padding:6px 14px;border-radius:20px" onclick="openUser(\''+esc(u)+'\')">Follow</button></div>'
-+'<b>'+esc(v.title)+'</b><p class="hide">👁️ '+(m.views||0)+' ❤️ '+(v.likes||0)+' 💬 '+cs.length+'</p>'
++'<div class="info"><div><img src="'+field(u,"avatar")+'" style="width:38px;height:38px;border-radius:50%;object-fit:cover;vertical-align:middle;background:#ccc"> <span class="uname" onclick="openUser(\''+esc(u)+'\')">'+esc(u)+'</span> '
++(u===my()?"":'<button style="width:auto;padding:6px 14px;border-radius:20px" onclick="followUser(\''+esc(u)+'\')">'+(isFollowing(u)?"Following ✓":"Follow")+'</button>')
++'</div><b>'+esc(v.title)+'</b><p class="hide">👁️ '+(m.views||0)+' ❤️ '+(v.likes||0)+' 💬 '+cs.length+'</p>'
 +'<div class="hide"><div class="row"><button onclick="likeV('+v.id+','+(v.likes||0)+')">❤️ লাইক</button>'
 +'<button class="gray" onclick="shareV()">↗️ শেয়ার</button>'
 +(u===my()?'<button class="gray" onclick="delV('+v.id+')">🗑️ মুছো</button>':"")+'</div>'
@@ -253,14 +270,13 @@ function showProfile(){if(!my()){alert("আগে লগইন করো");retur
 function openUser(u){mode="profile";user=u;render();scrollTo(0,0);}
 function goUp(){mode="all";render();uploadBox.scrollIntoView({behavior:"smooth"});}
 function shareV(){if(navigator.share)navigator.share({title:"YASIN VIDEO",url:location.href});else alert(location.href);}
-function toggleFollow(){let k="follow_"+owner();localStorage.getItem(k)?localStorage.removeItem(k):localStorage.setItem(k,"1");renderHead();}
 async function sendChat(){
 let t=chatText.value.trim();if(!my()||!t){alert("লগইন করে মেসেজ লেখো");return;}
 let r=await db.from("videos").insert({title:"__CHAT__",username:my(),video_url:owner()+"|"+t});
 if(r.error)alert(r.error.message);else{chatText.value="";alert("মেসেজ গেছে ✅");load();}
 }
 function showPeople(){mode="people";document.body.classList.remove("reels");renderHead();heading.textContent="👥 সব মানুষ";
-list.className="";list.innerHTML=P.map(u=>'<div class="card"><div class="info"><span class="uname" onclick="openUser(\''+esc(u)+'\')">'+esc(u)+'</span><br>'+V.filter(v=>(v.username||"").trim()===u).length+'টা ভিডিও</div></div>').join("");}
+list.className="";list.innerHTML=P.map(u=>'<div class="card"><div class="info"><span class="uname" onclick="openUser(\''+esc(u)+'\')">'+esc(u)+'</span><br>'+V.filter(v=>(v.username||"").trim()===u).length+'টা ভিডিও • '+followers(u).length+' followers</div></div>').join("");}
 function showChats(){mode="chats";document.body.classList.remove("reels");renderHead();heading.textContent="💬 আমার চ্যাট";
 let mine=C.filter(c=>c.username===my()||c.video_url.split("|")[0]===my());
 list.className="";list.innerHTML=mine.map(c=>{let p=c.video_url.split("|");
